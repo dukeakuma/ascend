@@ -402,7 +402,10 @@ return h;
 const toastEl=$('#toast');let tt;
 function toast(m){toastEl.textContent=m;toastEl.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>toastEl.classList.remove('show'),2400)}
 
+let dirty=false;
+document.addEventListener('input',e=>{if(e.target&&e.target.closest&&e.target.closest('form'))dirty=true},true);
 function render(){
+dirty=false;
 $('#view').innerHTML=V[tab]();
 document.querySelectorAll('.tabs a').forEach(a=>{if(a.dataset.tab===tab)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
 }
@@ -427,16 +430,16 @@ const bankSet=o=>{try{localStorage.setItem(BK,JSON.stringify(o))}catch(e){}};
 const NEED_P=['RENT_AND_UTILITIES','LOAN_PAYMENTS','MEDICAL','TRANSPORTATION','GOVERNMENT_AND_NON_PROFIT','BANK_FEES'];
 const SKIP_P=['TRANSFER_IN','TRANSFER_OUT','INCOME'];
 const bkDefault=t=>NEED_P.includes(t.c)||t.cd==='FOOD_AND_DRINK_GROCERIES'?'need':'want';
-function bankSpends(){const b=S.bank;if(!b||!Array.isArray(b.tx))return[];return b.tx.filter(t=>t.amt>0&&!SKIP_P.includes(t.c)&&t.cd!=='LOAN_PAYMENTS_CREDIT_CARD_PAYMENT').map(t=>({d:t.d,a:t.amt,w:t.n||'Bank',k:S.bankKind[t.id]||bkDefault(t),bid:t.id}))}
+function bankSpends(){const b=S.bank;if(!b||b.test||!Array.isArray(b.tx))return[];return b.tx.filter(t=>t.amt>0&&!SKIP_P.includes(t.c)&&t.cd!=='LOAN_PAYMENTS_CREDIT_CARD_PAYMENT').map(t=>({d:t.d,a:t.amt,w:t.n||'Bank',k:S.bankKind[t.id]||bkDefault(t),bid:t.id}))}
 async function bankApi(path,opt){opt=opt||{};const c=bankCfg();const r=await fetch(c.url.replace(/\/+$/,'')+path,{method:opt.method||'GET',body:opt.body,headers:Object.assign({'x-app-key':c.key},opt.body?{'content-type':'application/json'}:{})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('Server error '+r.status));return j}
 let bkBusy=false;
 async function bankSync(manual){const c=bankCfg();if(!c.url||!c.key||bkBusy)return;bkBusy=true;if(manual)toast('Syncing bank...');
-try{const j=await bankApi('/summary');const tx=(j.transactions||[]).filter(t=>t&&t.d);S.bank={last:Date.now(),items:j.items||[],accounts:j.accounts||[],tx,errors:j.errors||[]};
+try{const j=await bankApi('/summary');const tx=(j.transactions||[]).filter(t=>t&&t.d);const test=j.env==='sandbox';S.bank={last:Date.now(),items:j.items||[],accounts:j.accounts||[],tx,errors:j.errors||[],test};
 let assets=0,debts=0;for(const a of S.bank.accounts){const v=+(a.cur!=null?a.cur:a.avail)||0;if(a.type==='credit'||a.type==='loan')debts+=v;else if(a.type==='depository'||a.type==='investment'||a.type==='brokerage')assets+=v}
-const parts=[];if(S.bank.accounts.length){setS(S.stats.nw,Math.round(assets-debts));setS(S.stats.sav,Math.round(assets));parts.push('net worth '+money(assets-debts))}
-const t=today(),y=add(t,-365),inc=tx.filter(x=>x.c==='INCOME'&&x.amt<0&&x.d>=y);
+const parts=[];if(test){parts.push('test mode, stats unchanged')}else if(S.bank.accounts.length){setS(S.stats.nw,Math.round(assets-debts));setS(S.stats.sav,Math.round(assets));parts.push('net worth '+money(assets-debts))}
+const t=today(),y=add(t,-365),inc=test?[]:tx.filter(x=>x.c==='INCOME'&&x.amt<0&&x.d>=y);
 if(inc.length){const first=tx.reduce((m,x)=>x.d<m?x.d:m,t),days=Math.max(30,Math.min(365,(Date.parse(t)-Date.parse(first))/864e5)),v=Math.round(inc.reduce((s2,x)=>s2-x.amt,0)*365/days);setS(S.stats.inc,v);parts.push('income '+money(v)+' a year')}
-save();render();if(manual)toast(parts.length?'Bank synced: '+parts.join(', '):'Bank synced')}
+save();if(!dirty)render();if(manual)toast(parts.length?'Bank synced: '+parts.join(', '):'Bank synced')}
 catch(e){if(manual)toast('Bank sync failed: '+e.message)}finally{bkBusy=false}}
 function loadPlaid(){return new Promise((res,rej)=>{if(window.Plaid)return res();const sc=document.createElement('script');sc.src='https://cdn.plaid.com/link/v2/stable/link-initialize.js';sc.onload=()=>res();sc.onerror=()=>rej(new Error('could not load Plaid'));document.head.appendChild(sc)})}
 async function bankLink(){try{toast('Opening Plaid...');await loadPlaid();const lt=await bankApi('/link-token',{method:'POST',body:'{}'});const hd=window.Plaid.create({token:lt.link_token,onSuccess:async(pt,meta)=>{try{await bankApi('/exchange',{method:'POST',body:JSON.stringify({public_token:pt,institution:meta&&meta.institution?meta.institution.name:'Bank'})});toast('Bank connected. Syncing...');await bankSync(true)}catch(e){toast('Could not save the connection: '+e.message)}},onExit:err=>{if(err)toast('Plaid closed: '+(err.display_message||err.error_message||'error'))}});hd.open()}catch(e){toast('Could not start Plaid: '+e.message)}}
@@ -445,6 +448,7 @@ if(!c.url||!c.key){h+=`<p style="margin-bottom:10px">Pull balances, income and s
 else{const items=(b&&b.items)||[],accts=(b&&b.accounts)||[];
 h+=items.length?`<ul class="list">${items.map(it=>`<li><span class="grow">${esc(it.institution)}${it.error?'<span class="sub">Needs attention</span>':''}</span><button class="x" data-act="bkrm" data-id="${esc(it.item_id)}">Remove</button></li>`).join('')}</ul>`:'<p class="empty">No banks connected yet.</p>';
 if(accts.length)h+=`<ul class="list" style="margin-top:8px">${accts.map(a=>`<li><span class="grow">${esc(a.name)}<span class="sub">${esc(a.inst)}${a.mask?' ending '+esc(a.mask):''}, ${esc(a.sub||a.type)}</span></span><span class="amt">${money(((a.type==='credit'||a.type==='loan')?-1:1)*(+(a.cur!=null?a.cur:a.avail)||0))}</span></li>`).join('')}</ul>`;
+if(b&&b.test)h+=`<p class="note" style="color:var(--looks)">Test mode (Plaid Sandbox). These are fake accounts, so they don't change your stats or spending.</p>`;
 if(b&&b.last)h+=`<p class="note">Last synced ${esc(new Date(b.last).toLocaleString())}. Net worth, savings and income update from your accounts on each sync.</p>`;
 if(b&&b.errors&&b.errors.length)h+=`<p class="note" style="color:var(--looks)">${esc(b.errors.join(' '))}</p>`;
 h+=`<div class="row" style="justify-content:flex-start;flex-wrap:wrap"><button class="primary" data-act="bklink">Connect a bank</button><button class="ghost" data-act="bksync">Sync now</button><button class="ghost danger" data-act="bkforget">Forget server</button></div><p class="note">If the bank login window won't open on your phone, connect from a computer. Every device with the same server URL and key sees the same banks.</p>`}
@@ -517,7 +521,7 @@ document.addEventListener('input',e=>{const el=e.target;if(!el.dataset||!el.data
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!sheet.hidden)closeSheet()});
 window.addEventListener('hashchange',route);
 const bkAuto=()=>{const c=bankCfg();if(c.url&&c.key&&(!S.bank||Date.now()-S.bank.last>6*36e5))bankSync(false)};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sheet.hidden){render();bkAuto()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sheet.hidden){if(!dirty)render();bkAuto()}});
 route();
 bkAuto();
 }
