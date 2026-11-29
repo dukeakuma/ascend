@@ -424,7 +424,9 @@ const M=[
 {k:'cf',p:'social',n:'Close friends',f:nf,pc:v=>v>=10?85:ip([[0,7.5],[6,73],[10,85]],v),t:10,tf:'10+',nt:v=>`The highest group the survey measures is 10+ close friends, about the top 15% of men. ${nf(10-v)} to go.`,et:'Add how many close friends you have. The survey tops out at 10+, about the top 15% of men.',rt:'10+ is the highest group the survey measures, about the top 15% of men.',src:'US men, Survey Center on American Life, 2021. No data above 10, so this tops out at Top 15%'},
 {k:'swe',p:'status',n:'Pay vs new CS grads',f:bigm,pc:v=>ip(SWE,v),t:350000,tf:'about $350K',src:'Entry-level US software engineers on Levels.fyi, which leans toward big tech',empty:'Add this when you have an internship or full-time offer.'}
 ];
-const pil=p=>{const ms=M.filter(m=>m.p===p&&val(m)!=null);return ms.length?{pc:ms.reduce((a,m)=>a+m.pc(val(m)),0)/ms.length,n:ms.length}:null};
+const PW={height:2,nw:.5,sav:.5},PR={'nw|sav':.9,'sav|nw':.9},RHO=.2;
+const zOf=p=>{const q=Math.min(99.95,Math.max(1,p))/100;let lo=-4,hi=4;for(let i=0;i<48;i++){const m=(lo+hi)/2;if(cdf(m)<q)lo=m;else hi=m}return(lo+hi)/2};
+const pil=p=>{const ms=M.filter(m=>m.p===p&&val(m)!=null);if(!ms.length)return null;const w=ms.map(m=>PW[m.k]??1),z=ms.map(m=>zOf(m.pc(val(m))));let s=0,v=0;for(let i=0;i<ms.length;i++){s+=w[i]*z[i];for(let j=0;j<ms.length;j++)v+=w[i]*w[j]*(i===j?1:(PR[ms[i].k+'|'+ms[j].k]??RHO))}return{pc:100*cdf(s/Math.sqrt(v)),n:ms.length}};
 const val=m=>m.val?m.val():(S.stats[m.k]?S.stats[m.k].v:null);
 const tv=m=>typeof m.t==='function'?m.t():m.t;
 const hit=(m,v)=>m.lo?v<=tv(m):v>=tv(m);
@@ -520,7 +522,7 @@ return h;
 V.stats=()=>{
 const st=S.stats,t=today();
 const have=M.filter(m=>val(m)!=null),n1=have.filter(m=>hit(m,val(m))).length;
-let h=`<h1 style="font-size:34px;margin-bottom:12px">Percentiles</h1><div class="tiles" style="margin-bottom:14px">${PIL.map(p=>{const q=pil(p);return `<div class="tile" style="--c:var(--${p})"><div class="tn">${PN[p]}</div><div class="tl num">${q?topT(q.pc):"No data"}</div><div class="bar"><i style="width:${q?Math.max(2,q.pc).toFixed(1):0}%"></i></div><div class="ts">${q?`Average of ${q.n} ${q.n===1?"metric":"metrics"}`:"Add a metric below"}</div></div>`}).join("")}</div><p class="note" style="margin:0 0 4px">Each pillar is the average of its metric percentiles. Top 1% in <b style="color:var(--ink)">${n1} of ${have.length}</b> tracked metrics. Compared with US men where the data allows. Money uses all US earners or households.</p>`;
+let h=`<h1 style="font-size:34px;margin-bottom:12px">Percentiles</h1><div class="tiles" style="margin-bottom:14px">${PIL.map(p=>{const q=pil(p);return `<div class="tile" style="--c:var(--${p})"><div class="tn">${PN[p]}</div><div class="tl num">${q?topT(q.pc):"No data"}</div><div class="bar"><i style="width:${q?Math.max(2,q.pc).toFixed(1):0}%"></i></div><div class="ts">${q?`Combined from ${q.n} ${q.n===1?"metric":"metrics"}`:"Add a metric below"}</div></div>`}).join("")}</div><p class="note" style="margin:0 0 4px">Each pillar ranks your metrics combined by rarity, the way you'd rank someone who is strong on several fronts at once. A rare number counts for more than a common one, height counts double in Looks, and net worth and savings share one slot in Finances. Top 1% in <b style="color:var(--ink)">${n1} of ${have.length}</b> tracked metrics. Compared with US men where the data allows. Money uses all US earners or households.</p>`;
 for(const p of PIL){
 h+=`<div class="grp" style="--c:var(--${p})"><i></i>${PN[p]}</div>`;
 if(p==='status')h+=`<section class="card" style="--c:var(--status)"><div class="ch"><h3>Current role</h3><button class="link" data-act="checkin">Update</button></div><p style="font-size:17px;font-weight:600">${esc(st.role||'Not set')}</p></section>`;
