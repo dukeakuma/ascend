@@ -40,6 +40,13 @@ p{margin:0}
 .tile .tl{font-size:28px;font-weight:700}
 .tile .ts{font-size:13px;opacity:.9}
 .tile .bar{color:#fff}
+a.tile{text-decoration:none;align-content:start}
+.tile .mr{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.tile .mr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.9}
+.tile .mr b{font-weight:700;white-space:nowrap}
+.tile .tf{font-size:12px;opacity:.8;margin-top:4px;padding-top:6px;border-top:1px solid rgba(255,255,255,.25)}
+.rkh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:20px 2px 0}
+.rkh .link{font-size:14px;min-height:0;text-decoration:none}
 .cta{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;margin-top:12px;padding:14px 16px;border-radius:16px;border:2px dashed var(--line);background:none;color:var(--ink);font:600 16px Inter,sans-serif;text-align:left;cursor:pointer}
 .cta span{font-weight:500;font-size:14px;color:var(--mute);white-space:nowrap}
 .grp{display:flex;align-items:center;gap:8px;margin:24px 0 8px;font:700 18px "Space Grotesk",sans-serif}
@@ -495,6 +502,8 @@ const td=D.day[t]||{n:0,m:act.length,st:''},need=Math.max(0,Math.ceil(td.m*QD)-t
 const sl=td.st==='y'?`<b>${D.streak}-day streak</b> secured for today. Keep stacking XP.`:D.ys>0?`<b>${D.ys}-day streak</b> at risk. ${hb(need)} keeps it alive.${D.shields?' Miss today and a shield gets used.':' Miss today and it resets to 0.'}`:`Start a streak: ${hb(need)}.`;
 const w0=wk(t),strip=['M','T','W','T','F','S','S'].map((l,i)=>{const d=add(w0,i),x=D.day[d],st=d>t?'f':x?x.st:'';return `<span><i class="${st}${d===t?' t':''}">${st==='y'?CKI:st==='s'?SHS:''}</i>${l}</span>`}).join('');
 let h=`<section class="hero"><div class="lv num">${L}</div><div class="who"><span class="rk">${rankOf(L)}</span><b>${esc(S.name)}</b></div><div class="xp"><div class="bar"><i style="width:${(prog(D.tot/2)*100).toFixed(1)}%"></i></div><p class="xpn">${nf(D.tot)} XP. ${nf(toNext)} more to level ${L+1}${nr&&nr[0]===L+1?` and the ${nr[1]} rank`:''}.</p></div><div class="meta"><span><b>${dn}/${act.length}</b> done today</span><span style="color:var(--streak)">${FL}<b>${D.streak}</b>&nbsp;streak</span><span>${SHI}<b>${D.shields}</b>&nbsp;${D.shields===1?'shield':'shields'}</span><span><b>x${D.mult.toFixed(2)}</b> XP</span>${S.health[t]&&S.health[t].steps!=null?`<span><b>${nf(S.health[t].steps)}</b> steps</span>`:''}<span>Age <b>${age()}</b></span></div><div class="wd">${strip}</div><p class="sline">${sl}</p></section>`;
+{const SN={height:'Height',bf:'Body fat',ffmi:'FFMI',nw:'Net worth',inc:'Income',sav:'Savings',cred:'Credit',fol:'Followers',li:'LinkedIn',cf:'Friends',swe:'Pay'},have=M.filter(m=>val(m)!=null),n1=have.filter(m=>hit(m,val(m))).length;
+h+=`<div class="rkh"><h3>Where you rank</h3><a class="link" href="#stats">Top 1% in ${n1} of ${have.length}</a></div><div class="tiles">${PIL.map(p=>{const q=pil(p),ms=M.filter(m=>m.p===p&&val(m)!=null);return `<a class="tile" href="#stats" style="--c:var(--${p})"><div class="tn">${PN[p]}</div><div class="tl num">${q?topT(q.pc):'No data'}</div><div class="bar"><i style="width:${q?Math.max(2,q.pc).toFixed(1):0}%"></i></div>${ms.length?ms.map(m=>{const v=val(m);return `<div class="mr"><span>${esc(SN[m.k]||m.n)}</span><b>${hit(m,v)?'Top 1%':topT(m.pc(v))}</b></div>`}).join(''):'<div class="mr"><span>Add stats in the check-in</span></div>'}<div class="tf">Lv ${D.lv[p]}, ${Math.round(rate7(p)*100)}% this week</div></a>`}).join('')}</div>`}
 if(!S.seen.v2)h+=`<section class="card new" style="margin-top:12px"><h3>New: more ways to level up</h3><ul><li>Three daily quests with bonus XP</li><li>Streak shields and a streak XP bonus up to +30%</li><li>Critical hits: any check-off can roll x2 or x3</li><li>A weekly boss to beat by Sunday night</li><li>Ranks and trophies from Bronze to Mythic</li></ul><div class="row" style="justify-content:flex-start;margin-top:12px"><button class="ghost" data-act="rules">How it works</button><button class="primary" data-act="seen">Got it</button></div></section>`;
 const B=D.boss,left=Math.max(0,B.target-B.dmg),dl=7-((new Date(t+'T12:00:00').getDay()+6)%7),per=Math.ceil(left/dl);
 h+=`<section class="card" style="margin-top:12px"><div class="ch"><h3>Daily quests</h3><button class="link" data-act="rules">How it works</button></div><div class="qs">${qs.map(q=>{const c=q.p==='all'?'var(--streak)':`var(--${q.p})`,pr=q.goal?Math.min(1,q.cur/q.goal):0;return `<div class="q${q.done?' on':''}" style="--c:${c};--p:${pr.toFixed(3)}"><span class="qi"></span><span class="grow"><b>${esc(q.name)}</b>${esc(q.desc)}${q.goal>1&&!q.done?`, ${q.fmt==='steps'?nf(q.cur)+' of '+nf(q.goal):q.cur+' of '+q.goal}`:''}</span><span class="qx">+${q.xp} XP</span></div>`}).join('')}</div>`;
@@ -505,7 +514,6 @@ h+=S.health[t]&&S.health[t].steps!=null?`<button class="cta" data-act="sync">App
 for(const p of PIL){const hs=act.filter(k=>k.pillar===p).sort(byT);if(!hs.length)continue;
 h+=`<div class="grp" style="--c:var(--${p})"><i></i>${PN[p]}<span>${hs.filter(k=>done(k.id,t)).length}/${hs.length}</span></div>`;
 h+=hs.map(k=>{if(k.steps)return rcard(k,p,t);const on=done(k.id,t),sk=streak(d=>done(k.id,d)),c=on?crit(t,k.id):1;return `<button class="habit${on?' on':''}" data-act="tog" data-id="${esc(k.id)}" aria-pressed="${on}" style="--c:var(--${p})"><span class="ck"></span><span class="hn">${tm(k)}${esc(k.name)}${k.sub?`<small>${SUB[k.sub]}</small>`:''}${k.kind==='avoid'?'<small>Avoid</small>':''}</span><span class="hx">${c>1?`<span class="crit">x${c} crit</span>, `:''}${sk>1?sk+'d streak, ':''}+${k.xp}${sk>=7?' x1.5':''}</span></button>`}).join('')}
-h+=`<h2>Pillars</h2><div class="tiles">${PIL.map(p=>`<div class="tile" style="--c:var(--${p})"><div class="tn">${PN[p]}</div><div class="tl num">Lv ${D.lv[p]}</div><div class="bar"><i style="width:${(prog(D.xp[p])*100).toFixed(1)}%"></i></div><div class="ts">${Math.round(rate7(p)*100)}% this week</div>${(q=>q?`<div class="ts"><b>${topT(q.pc)}</b> overall</div>`:"")(pil(p))}</div>`).join('')}</div>`;
 return h;
 };
 
